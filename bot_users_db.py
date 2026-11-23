@@ -15,7 +15,7 @@ def my_create_engine():
     conn_string = f"mariadb+mariadbconnector://{db['login']}:{db['password']}@{db['address']}/{db['name']}"
     try:
         return create_engine(conn_string,   pool_size=db['pool_size'], max_overflow=db['max_overflow'])
-    except TypeError or sqlalchemy.exc.ArgumentError as error:
+    except (TypeError, sqlalchemy.exc.ArgumentError) as error:
         print(f'Ошибка типа или аргумента при создании DB engine: {error}')
 
 #  endregion

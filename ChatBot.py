@@ -159,7 +159,8 @@ class ChatBot:
             l1 = []
             button1 = InlineKeyboardButton(text='📍 Лівий берег', callback_data='Лівий берег')
             button2 = InlineKeyboardButton(text='📍 Правий берег', callback_data='Правий берег')
-            l1.append([button1, button2])
+            # l1.append([button1, button2])
+            l1.append([button2])
             if self.chat_id in self.admins:
                 button3 = InlineKeyboardButton(text='Получить файлы настроек', callback_data='Get file')
                 button4 = InlineKeyboardButton(text='Подписчики', callback_data='Get followers')
@@ -172,6 +173,8 @@ class ChatBot:
             d = self.hookahs
             hookah_list = []
             for i, v in d.items():
+                if i != '3':
+                    continue
                 if v['Берег Киева'] == self.side:
                     s = v['Название']
                     hookah_list.append([InlineKeyboardButton(text=s, callback_data='White ' + i)])
@@ -188,7 +191,7 @@ class ChatBot:
             button4 = InlineKeyboardButton(text='📍 Маршрут', url=d['Маршрут ссылка'])
             button5 = InlineKeyboardButton(text='🎁 Акції', callback_data='Акції')
             button6 = InlineKeyboardButton(text='📞 Зателефонувати', callback_data='Зателефонувати')
-            button7 = InlineKeyboardButton(text='🎰 👕 Мерч', url='https://letshook.com.ua/merch')
+            button7 = InlineKeyboardButton(text='🎰 👕 Сайт', url='https://mrwhite3.com.ua/')
             button8 = InlineKeyboardButton(text='🌐 Пароль від wi-fi', callback_data='wi-fi')
             button9 = InlineKeyboardButton(text='✏️Похвалити', url=d['Отзыв ссылка'])
             button10 = InlineKeyboardButton(text='🤬 Поскаржитись', callback_data='Поскаржитись')
@@ -198,13 +201,21 @@ class ChatBot:
                 button11 = InlineKeyboardButton(text='🔙Назад', callback_data='Лівий берег')
             button12 = InlineKeyboardButton(text='(c) 👌 Розробка чат-ботів', callback_data='Bot dev')
 
-            self.markup = InlineKeyboardMarkup([[button1, button2],
+            if self.chat_id in self.admins:
+                self.markup = InlineKeyboardMarkup([[button1, button2],
                                                 [button3, button4],
                                                 [button5, button6],
                                                 [button7, button8],
                                                 [button9, button10],
-                                                [button11],
-                                                [button12]])
+                                                    [button11]])
+            else:
+                self.markup = InlineKeyboardMarkup([[button1, button2],
+                                                [button3, button4],
+                                                [button5, button6],
+                                                [button7, button8],
+                                                [button9, button10]])
+
+
         elif self.menu_level == 3:
             if self.mode == 1:  # имя пользователя
                 button1 = InlineKeyboardButton(text="Так, це я",
@@ -246,7 +257,7 @@ class ChatBot:
             file_name = catalog + fr'\White{i}.jpeg'
             if os.path.isfile(file_name):
                 self.send(photo=file_name)
-        text = 'Ось декілька фоток, більше можеш знайти на сайті www.letshook.com.ua'
+        text = 'Ось декілька фоток, більше можеш знайти на сайті https://mrwhite3.com.ua/'
         self.send(text=text, markup=True)
 
     def notify_about_event(self):
@@ -385,7 +396,7 @@ class Log:
 def load_json(filename):
     full_path = fR"Data\{filename}"
     with open(full_path, 'rt', encoding='utf-8') as file:
-        d = json.load(file)
+        d = json.load(file, strict=False)
     if 'Список администраторов' in d:
         d['Список администраторов'] = [int(i) for i in d['Список администраторов']]
     return d
@@ -697,7 +708,15 @@ def start(update, context):
     context.user_data.update(bot_user=bot_user)
     log = Log(b)
     log.set(context, action_type=0, action='start')
-    b.greating()
+    #b.greating()
+
+    b.menu_level = 2
+    b.white = '3'
+    d = b.hookahs[b.white]
+    b.send(text=None, photo=fr'Data\White{b.white}\mw1.jpg')
+    b.send(text=d['Приветствие'] + f"\n\nЧас роботи: з {d['Открывается']} до {d['Закрывается']} \n\n")
+
+    b.send(text='Що саме тебе цікавить?', markup=True)
 
 
 def get_contact(update, context):
