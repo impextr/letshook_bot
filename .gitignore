@@ -1,2 +1,9 @@
-/Data/*.*
+/Data/**
+# 2026-12-01: бэкапы, сборки и логи (внутри персональные данные и пароли)
+/archive/
+/_backup/
+/_server_transfer/
+/__pycache__/
+/MrWhite.exe
+*.log
 Настройка чат-бота через BotFather.docx

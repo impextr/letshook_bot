@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
 import datetime as dt
 import json
+import os
 import sqlalchemy.exc
 import sys
 
@@ -12,9 +13,19 @@ import sys
 def my_create_engine():
     with open(r'Data\database_options.json', 'r') as file:
         db = json.load(file)
+    # 2026-12-01: хранение в файле SQLite рядом с ботом (Data\bot.db), если в database_options.json "type": "sqlite".
+    # Без "type" (или "type": "mariadb") работает как раньше, через MariaDB.
+    if db.get('type') == 'sqlite':
+        db_file = os.path.abspath(os.path.join('Data', db.get('file', 'bot.db')))
+        if not os.path.isfile(db_file):  # не создаём пустую базу молча (например, если файл забыли скопировать)
+            raise FileNotFoundError(f'Нет файла базы {db_file}')
+        return create_engine('sqlite:///' + db_file.replace('\\', '/'),
+                             connect_args={'check_same_thread': False, 'timeout': 30})
     conn_string = f"mariadb+mariadbconnector://{db['login']}:{db['password']}@{db['address']}/{db['name']}"
     try:
-        return create_engine(conn_string,   pool_size=db['pool_size'], max_overflow=db['max_overflow'])
+        # 2026-12-01: pool_pre_ping/pool_recycle — MariaDB рвёт простаивающие соединения через 8 ч
+        return create_engine(conn_string, pool_size=db['pool_size'], max_overflow=db['max_overflow'],
+                             pool_pre_ping=True, pool_recycle=3600)
     except (TypeError, sqlalchemy.exc.ArgumentError) as error:
         print(f'Ошибка типа или аргумента при создании DB engine: {error}')
 
@@ -29,8 +40,8 @@ class BotUser:
     def __init__(self, chat_id: int):
         self.session, er = BotUser.create_session()
         if self.session is None:
-            print(f'Работа программы завершена с ошибкой: {er.orig.msg}')
-            sys.exit()
+            # 2026-12-01: было sys.exit() — внутри обработчика он молча останавливал обработку сообщений
+            raise RuntimeError(f'Нет соединения с БД: {er}')
         self.user = self.session.query(User).get(chat_id)
 
     @classmethod
@@ -73,7 +84,9 @@ class BotUser:
     def session_commit(self):
         try:
             self.session.commit()
-        except sqlalchemy.exc.IntegrityError as error:
+        except sqlalchemy.exc.SQLAlchemyError as error:
+            # 2026-12-01: откат, иначе сессия остаётся в сломанном состоянии и следующие commit тоже падают
+            self.session.rollback()
             print(f'Ошибка commit БД: {error}')
 
 Base = declarative_base()

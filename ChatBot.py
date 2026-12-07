@@ -4,6 +4,7 @@ import csv
 import locale as loc
 import os
 import platform
+import shutil
 import bot_users_db as bu
 
 import telegram
@@ -757,11 +758,24 @@ def get_file(update, context):
     if file_name != 'options.json' and file_name != 'заведения.json':
         b.send(text='Не верное имя файла.')
         return
+    # 2026-12-01: сначала качаем во временный файл и проверяем JSON, старый файл кладём в Data\archive,
+    # и только потом заменяем. Раньше файл открывался с 'wb' сразу, и сбой скачивания оставлял пустой файл.
+    target = r'Data' '\\' + file_name
+    tmp_name = file_name + '.new'
+    tmp_path = r'Data' '\\' + tmp_name
     try:
-        with open(r'Data' '\\' + file_name, 'wb') as f:
+        with open(tmp_path, 'wb') as f:
             context.bot.get_file(update.message.document).download(out=f)
+        load_json(tmp_name)
+        if os.path.isfile(target):
+            os.makedirs(r'Data\archive', exist_ok=True)
+            stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S')
+            shutil.copy2(target, fr'Data\archive\{stamp}_{file_name}')
+        os.replace(tmp_path, target)
+        b.send(text=f'Файл {file_name} принят.')
     except Exception as excep:
-        context.bot.reply_to(update.message, excep)
+        print(f'{dt.datetime.now()} Ошибка загрузки {file_name}: {excep!r}')
+        update.message.reply_text(f'Файл {file_name} НЕ принят, оставлен прежний. Ошибка: {excep}')
 # endregion
 
 
